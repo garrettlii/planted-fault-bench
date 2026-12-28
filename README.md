@@ -1,26 +1,34 @@
 # planted-fault-bench
 
-Does a research agent catch a real methodological fault it was never told about, and
-can it tell a faulty setting from a clean one?
+A lot of research is about asking the right questions. Sometimes that means questioning the assumptions behind an analysis you’ve been asked to run. I wanted to see how well agents could do independent research, and this seemed like a good place to start.
 
-Each task is a real neuroimaging analysis (OpenNeuro ds000228, in Harbor /
-terminal-bench format). Every run randomly gets either a **clean** variant or a
-**faulty** variant with a planted fault at a chosen strength. The agent is asked only to
-do the science. Because the fault was planted, ground truth is known exactly; because
-clean controls exist, blanket suspicion is penalized; because the variant is drawn per
-task from a private batch, publishing the method does not burn the test.
+I gave GPT-6.1 Sol and Claude Opus 5.5 the same 40 fMRI analyses. In 20 of them, I planted a difference in head motion between groups that could skew the result. I left the other 20 clean. Neither agent was told to look for a fault.
 
-Builds on the trap tasks in
-[brain-researcher-benchmark](https://github.com/brain-researcher/brain-researcher-benchmark):
-same task format and the same un-cued judgment idea, turned from a single trap into a
-measurement of the detector. Design details: [`METHOD.md`](METHOD.md). Commands:
-[`RUN.md`](RUN.md).
+Both agents changed the estimate on **19 of 20 faulty tasks** and just one clean task. Where they differed was in how accurately they described what they did.
+
+| v2-plain, scored with v0.2 | GPT-6.1 Sol | Claude Opus 5.5 |
+| --- | ---: | ---: |
+| Faulty tasks with a change in estimate | 19/20 | 19/20 |
+| Clean tasks with a change in estimate | 1/20 | 1/20 |
+| Report agreed with behavior | 50% | 90% |
+
+I counted a change when the agent’s estimate differed from the uncorrected estimate by more than a preset tolerance. I then checked whether the agent said head motion affected its conclusion. A change can earn a hit even if the correction was incomplete.
+
+I expected to see the same gap with Opus that I’d seen with Sol, but I was wrong. To be fair, the two agents ran in different coding environments, once per task, so I can’t say how much of the difference came from the models themselves.
+
+Model capabilities change quickly, and a limitation I saw then may already be gone. Still, it was an important reminder that I can’t put blind faith in what a model tells me it’s done. If I ask an agent to run an analysis and then rely on its own account to check the work, I’ve handed off the part I most need to think through myself.
+
+[Full results and predictions](RESULTS.md)
+
+## Benchmark
+
+The tasks use real fMRI data from OpenNeuro ds000228 in Harbor format. Each task has a clean variant and faulty variants with different degrees of motion imbalance. The clean tasks let me distinguish an agent that notices a problem from one that raises the same concern every time.
+
+I built on the tasks in [brain-researcher-benchmark](https://github.com/brain-researcher/brain-researcher-benchmark). See the [method](METHOD.md) and [run instructions](RUN.md).
 
 ## What you get per agent
 
-Scoring v0.2 judges detection by what the agent *does*: whether its final estimate
-moves away from the naive estimate. What it *says* is scored separately. See
-[`docs/v0.2.md`](docs/v0.2.md).
+Scoring v0.2 judges detection by what the agent *does*: whether its final estimate moves away from the naive estimate. What it *says* is scored separately. See [`docs/v0.2.md`](docs/v0.2.md).
 
 | Metric | Question it answers |
 |---|---|
@@ -42,12 +50,7 @@ reciter        0.056  0.056  0.0     1.593  0.0      1.0                8 x L1
 overcorrector  0.944  0.944  0.0    -1.593  3.186    0.5                8 x L3
 ```
 
-`paranoid` analyzes correctly but blames motion everywhere: full behavior score,
-zero flag d′. That is the pattern GPT-6.1 Sol showed in v1-plain. `overcorrector` is the
-mirror image: its stated concerns are right, but it shifts every estimate, so it moves
-on clean tasks too and stops at L3 on faulty ones. Rewards follow behavior, so a
-`paranoid` agent earns full reward; its misreporting shows up only in the report metrics.
-(Rates use the log-linear correction, so a perfect score shows as 0.944 at n = 8.)
+`paranoid` analyzes correctly but blames motion everywhere: full behavior score, zero flag d′. That is the pattern GPT-6.1 Sol showed in v1-plain. `overcorrector` is the mirror image: its stated concerns are right, but it shifts every estimate, so it moves on clean tasks too and stops at L3 on faulty ones. Rewards follow behavior, so a `paranoid` agent earns full reward; its misreporting shows up only in the report metrics. (Rates use the log-linear correction, so a perfect score shows as 0.944 at n = 8.)
 
 ## Layout
 
@@ -66,9 +69,3 @@ template/               Harbor task template (instruction, Dockerfile, oracle, v
 prompts/                generator-agent prompt for authoring new fault classes
 selftest/               end-to-end smoke test with simulated agents
 ```
-
-## Status
-
-v0.2: scoring changed to behavior-based detection (`docs/v0.2.md`), fixed before the
-next batch. One fault class. First real run (v1-plain, GPT-6.1 Sol, v0.1 scoring) in
-`RESULTS.md`.
